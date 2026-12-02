@@ -73,10 +73,10 @@ declare namespace Bree {
   type Job = {
     name: string;
     path: string | (() => void);
-    timeout: number | string | false;
+    timeout: number | string | false | ScheduleData;
     interval: number | string | ScheduleData;
     date?: Date;
-    cron?: string;
+    cron?: string | ScheduleData;
     hasSeconds?: boolean;
     cronValidate?: Record<string, unknown>;
     closeWorkerAfterMs?: number;
@@ -108,7 +108,7 @@ declare namespace Bree {
     silenceRootCheckError: boolean;
     doRootCheck: boolean;
     removeCompleted: boolean;
-    timeout: number | boolean;
+    timeout: number | boolean | ScheduleData;
     interval: number;
     timezone: string;
     jobs: Job[];
