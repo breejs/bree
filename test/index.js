@@ -43,6 +43,22 @@ test('successfully run job', async (t) => {
   await bree.stop();
 });
 
+test('stop does not report a cooperative worker cancellation as an error', async (t) => {
+  const errors = [];
+  const bree = new Bree({
+    jobs: ['loop'],
+    ...baseConfig,
+    logger: false,
+    errorHandler: (error) => errors.push(error.message)
+  });
+
+  await bree.run('loop');
+  await bree.stop('loop');
+
+  t.deepEqual(errors, []);
+  t.false(bree.workers.has('loop'));
+});
+
 test('preset and override is set if config.hasSeconds is "true"', (t) => {
   const bree = new Bree({
     jobs: ['basic'],

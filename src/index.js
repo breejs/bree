@@ -169,6 +169,7 @@ class Bree extends EventEmitter {
 
     this.closeWorkerAfterMs = new Map();
     this.workers = new Map();
+    this.cancelledWorkers = new WeakSet();
     this.timeouts = new Map();
     this.intervals = new Map();
 
@@ -381,7 +382,8 @@ class Bree extends EventEmitter {
           ...(job.worker && job.worker.workerData ? job.worker.workerData : {})
         }
       };
-      this.workers.set(name, this.createWorker(job.path, object));
+      const worker = this.createWorker(job.path, object);
+      this.workers.set(name, worker);
       this.emit('worker created', name);
       debug('worker started', name);
 
@@ -466,8 +468,11 @@ class Bree extends EventEmitter {
           );
         }
       });
-      this.workers.get(name).on('exit', (code) => {
-        const level = code === 0 ? 'info' : 'error';
+      worker.on('exit', (code) => {
+        const level =
+          code === 0 || (code === 1 && this.cancelledWorkers.has(worker))
+            ? 'info'
+            : 'error';
         if (level === 'error' && this.config.errorHandler) {
           this.config.errorHandler(
             new Error(`${prefix} exited with code ${code}`),
@@ -656,17 +661,19 @@ class Bree extends EventEmitter {
       this.removeSafeTimer('timeouts', name);
       this.removeSafeTimer('intervals', name);
 
-      if (this.workers.has(name)) {
-        this.workers.get(name).once('message', (message) => {
+      const worker = this.workers.get(name);
+      if (worker) {
+        worker.once('message', (message) => {
           if (message === 'cancelled') {
             this.config.logger.info(
               `Gracefully cancelled worker for job "${name}"`,
               this.getWorkerMetadata(name)
             );
-            this.workers.get(name).terminate();
+            this.cancelledWorkers.add(worker);
+            worker.terminate();
           }
         });
-        this.workers.get(name).postMessage('cancel');
+        worker.postMessage('cancel');
       }
 
       this.removeSafeTimer('closeWorkerAfterMs', name);
