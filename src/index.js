@@ -642,9 +642,7 @@ class Bree extends EventEmitter {
       return;
     }
 
-    for (const job of this.config.jobs) {
-      this.start(job.name);
-    }
+    await Promise.all(this.config.jobs.map((job) => this.start(job.name)));
   }
 
   async stop(name) {
