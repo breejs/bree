@@ -43,6 +43,21 @@ test('successfully run job', async (t) => {
   await bree.stop();
 });
 
+test('start rejects when a job is already started', async (t) => {
+  const bree = new Bree({
+    ...baseConfig,
+    jobs: [{ name: 'basic', timeout: 60_000 }],
+    logger: false
+  });
+
+  await bree.start('basic');
+  t.teardown(() => bree.stop('basic'));
+
+  await t.throwsAsync(bree.start(), {
+    message: 'Job "basic" is already started'
+  });
+});
+
 test('preset and override is set if config.hasSeconds is "true"', (t) => {
   const bree = new Bree({
     jobs: ['basic'],
