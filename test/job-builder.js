@@ -56,7 +56,7 @@ test(
   {},
   {
     name: 'basic',
-    path: `(${basic.toString()})()`,
+    path: `const { parentPort, workerData } = require('node:worker_threads');\n(${basic.toString()})();`,
     worker: { eval: true },
     timeout: 0,
     interval: 0
@@ -69,7 +69,7 @@ test(
   { path: basic, worker: { test: 1 } },
   {},
   {
-    path: `(${basic.toString()})()`,
+    path: `const { parentPort, workerData } = require('node:worker_threads');\n(${basic.toString()})();`,
     worker: { eval: true, test: 1 },
     timeout: 0
   }
@@ -190,7 +190,7 @@ test(
   {
     timezone: 'local',
     name: 'basic',
-    path: `(${basic.toString()})()`,
+    path: `const { parentPort, workerData } = require('node:worker_threads');\n(${basic.toString()})();`,
     timeout: 0,
     interval: 0,
     worker: { eval: true }
