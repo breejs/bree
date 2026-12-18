@@ -19,6 +19,8 @@ declare class Bree extends EventEmitter {
   intervals: Map<string, Interval>;
 
   isSchedule: (value: any) => boolean;
+  log: (level: 'info' | 'warn' | 'error', message: unknown, metadata?: unknown) => void;
+
   getWorkerMetadata: (
     name: string,
     meta?: Record<string, unknown>
