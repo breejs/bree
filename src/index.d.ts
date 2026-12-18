@@ -17,6 +17,7 @@ declare class Bree extends EventEmitter {
   workers: Map<string, Worker>;
   timeouts: Map<string, Timeout>;
   intervals: Map<string, Interval>;
+  intervalAfterCompletionJobs: Set<string>;
 
   isSchedule: (value: any) => boolean;
   getWorkerMetadata: (
@@ -63,6 +64,8 @@ declare class Bree extends EventEmitter {
 
   handleJobCompletion: (name: string) => void;
 
+  setJobInterval: (job: Bree.Job) => void;
+
   // init: Promise() => void;
   // _init: boolean;
 
@@ -75,6 +78,7 @@ declare namespace Bree {
     path: string | (() => void);
     timeout: number | string | false;
     interval: number | string | ScheduleData;
+    intervalAfterCompletion?: boolean;
     date?: Date;
     cron?: string;
     hasSeconds?: boolean;
@@ -110,6 +114,7 @@ declare namespace Bree {
     removeCompleted: boolean;
     timeout: number | boolean;
     interval: number;
+    intervalAfterCompletion: boolean;
     timezone: string;
     jobs: Job[];
     hasSeconds: boolean;

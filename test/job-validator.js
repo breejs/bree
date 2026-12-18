@@ -512,3 +512,52 @@ test('throws if path is not a file during string job', async (t) => {
   );
   t.regex(err.message, /path missing/);
 });
+
+test('throws if intervalAfterCompletion is not a boolean', async (t) => {
+  const err = await t.throwsAsync(
+    jobValidator(
+      { name: 'basic', interval: 60, intervalAfterCompletion: 'test' },
+      0,
+      ['exists'],
+      baseConfig
+    )
+  );
+  t.is(
+    err.message,
+    'Job #1 named "basic" had intervalAfterCompletion value of test (it must be a Boolean)'
+  );
+});
+
+test('throws if intervalAfterCompletion is used with cron', async (t) => {
+  const err = await t.throwsAsync(
+    jobValidator(
+      { name: 'basic', cron: '* * * * *', intervalAfterCompletion: true },
+      0,
+      ['exists'],
+      baseConfig
+    )
+  );
+  t.is(
+    err.message,
+    'Job #1 named "basic" cannot have both intervalAfterCompletion and cron configuration'
+  );
+});
+
+test('throws if intervalAfterCompletion is used with a schedule interval', async (t) => {
+  const err = await t.throwsAsync(
+    jobValidator(
+      {
+        name: 'basic',
+        interval: later.parse.text('every 1 second'),
+        intervalAfterCompletion: true
+      },
+      0,
+      ['exists'],
+      baseConfig
+    )
+  );
+  t.is(
+    err.message,
+    'Job #1 named "basic" cannot have both intervalAfterCompletion and a schedule interval'
+  );
+});

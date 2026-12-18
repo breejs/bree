@@ -263,6 +263,36 @@ const validate = async (job, i, names, config) => {
     }
   }
 
+  // Validate intervalAfterCompletion
+  if (
+    job.intervalAfterCompletion !== undefined &&
+    typeof job.intervalAfterCompletion !== 'boolean'
+  ) {
+    errors.push(
+      new Error(
+        `${prefix} had intervalAfterCompletion value of ${job.intervalAfterCompletion} (it must be a Boolean)`
+      )
+    );
+  }
+
+  // An interval that starts after completion needs a numeric interval,
+  // so it cannot be combined with a cron or schedule interval
+  if (job.intervalAfterCompletion && job.cron !== undefined) {
+    errors.push(
+      new Error(
+        `${prefix} cannot have both intervalAfterCompletion and cron configuration`
+      )
+    );
+  }
+
+  if (job.intervalAfterCompletion && isSchedule(job.interval)) {
+    errors.push(
+      new Error(
+        `${prefix} cannot have both intervalAfterCompletion and a schedule interval`
+      )
+    );
+  }
+
   // Validate hasSeconds
   if (job.hasSeconds !== undefined && typeof job.hasSeconds !== 'boolean') {
     errors.push(

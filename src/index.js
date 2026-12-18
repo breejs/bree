@@ -58,6 +58,10 @@ class Bree extends EventEmitter {
       // Default interval for jobs
       // (set this to `0` for no interval, and > 0 for a default interval to be set)
       interval: 0,
+      // Set this to `true` to start a job's interval when the job finishes
+      // instead of when it starts (only applies to numeric intervals,
+      // not cron or schedule intervals; can be overridden per job)
+      intervalAfterCompletion: false,
       // Default timezone for jobs
       // Must be a IANA string (ie. 'America/New_York', 'EST', 'UTC', etc).
       // To use the system specified timezone, set this to 'local' or 'system'.
@@ -171,6 +175,9 @@ class Bree extends EventEmitter {
     this.workers = new Map();
     this.timeouts = new Map();
     this.intervals = new Map();
+    // Jobs started with `intervalAfterCompletion` enabled, whose next run
+    // is scheduled from `handleJobCompletion` instead of a fixed interval
+    this.intervalAfterCompletionJobs = new Set();
 
     this.isSchedule = isSchedule;
     this.getWorkerMetadata = this.getWorkerMetadata.bind(this);
@@ -181,6 +188,7 @@ class Bree extends EventEmitter {
     this.remove = this.remove.bind(this);
     this.removeSafeTimer = this.removeSafeTimer.bind(this);
     this.handleJobCompletion = this.handleJobCompletion.bind(this);
+    this.setJobInterval = this.setJobInterval.bind(this);
 
     this.validateJob = validateJob;
     this.getName = getName;
@@ -511,7 +519,8 @@ class Bree extends EventEmitter {
       if (
         this.timeouts.has(name) ||
         this.intervals.has(name) ||
-        this.workers.has(name)
+        this.workers.has(name) ||
+        this.intervalAfterCompletionJobs.has(name)
       ) {
         throw new Error(`Job "${name}" is already started`);
       }
@@ -535,28 +544,9 @@ class Bree extends EventEmitter {
         this.timeouts.set(
           name,
           setTimeout(() => {
-            this.run(name);
-            if (this.isSchedule(job.interval)) {
-              debug('job.interval is schedule', job);
-              this.intervals.set(
-                name,
-                later.setInterval(
-                  () => this.run(name),
-                  job.interval,
-                  job.timezone
-                )
-              );
-            } else if (Number.isFinite(job.interval) && job.interval > 0) {
-              debug('job.interval is finite', job);
-              this.intervals.set(
-                name,
-                setInterval(() => this.run(name), job.interval)
-              );
-            } else {
-              debug('job.date was scheduled to run only once', job);
-            }
-
             this.timeouts.delete(name);
+            this.run(name);
+            this.setJobInterval(job);
           }, job.date.getTime() - Date.now())
         );
         return;
@@ -569,26 +559,9 @@ class Bree extends EventEmitter {
           name,
           later.setTimeout(
             () => {
-              this.run(name);
-              if (this.isSchedule(job.interval)) {
-                debug('job.interval is schedule', job);
-                this.intervals.set(
-                  name,
-                  later.setInterval(
-                    () => this.run(name),
-                    job.interval,
-                    job.timezone
-                  )
-                );
-              } else if (Number.isFinite(job.interval) && job.interval > 0) {
-                debug('job.interval is finite', job);
-                this.intervals.set(
-                  name,
-                  setInterval(() => this.run(name), job.interval)
-                );
-              }
-
               this.timeouts.delete(name);
+              this.run(name);
+              this.setJobInterval(job);
             },
             job.timeout,
             job.timezone
@@ -602,41 +575,29 @@ class Bree extends EventEmitter {
         this.timeouts.set(
           name,
           setTimeout(() => {
-            this.run(name);
-
-            if (this.isSchedule(job.interval)) {
-              debug('job.interval is schedule', job);
-              this.intervals.set(
-                name,
-                later.setInterval(
-                  () => this.run(name),
-                  job.interval,
-                  job.timezone
-                )
-              );
-            } else if (Number.isFinite(job.interval) && job.interval > 0) {
-              debug('job.interval is finite', job.interval);
-              this.intervals.set(
-                name,
-                setInterval(() => this.run(name), job.interval)
-              );
-            }
-
             this.timeouts.delete(name);
+            this.run(name);
+            this.setJobInterval(job);
           }, job.timeout)
         );
-      } else if (this.isSchedule(job.interval)) {
-        debug('job.interval is schedule', job);
-        this.intervals.set(
+      } else if (
+        job.intervalAfterCompletion &&
+        Number.isFinite(job.interval) &&
+        job.interval > 0
+      ) {
+        // No timeout was set, so the first run happens after one interval
+        // and each following run is scheduled when the job completes
+        debug('job.interval is finite and starts after completion', job);
+        this.intervalAfterCompletionJobs.add(name);
+        this.timeouts.set(
           name,
-          later.setInterval(() => this.run(name), job.interval, job.timezone)
+          setTimeout(() => {
+            this.timeouts.delete(name);
+            this.run(name);
+          }, job.interval)
         );
-      } else if (Number.isFinite(job.interval) && job.interval > 0) {
-        debug('job.interval is finite', job);
-        this.intervals.set(
-          name,
-          setInterval(() => this.run(name), job.interval)
-        );
+      } else {
+        this.setJobInterval(job);
       }
 
       return;
@@ -653,6 +614,7 @@ class Bree extends EventEmitter {
     if (!this._init) await this.init();
 
     if (name) {
+      this.intervalAfterCompletionJobs.delete(name);
       this.removeSafeTimer('timeouts', name);
       this.removeSafeTimer('intervals', name);
 
@@ -764,6 +726,35 @@ class Bree extends EventEmitter {
     return new Worker(filename, options);
   }
 
+  // Set up repetition for a job that has just been started (or is about
+  // to run for the first time). With `intervalAfterCompletion` and a
+  // numeric interval there is no fixed interval timer: the next run is
+  // scheduled by `handleJobCompletion` once the worker finishes.
+  setJobInterval(job) {
+    const { name } = job;
+
+    if (
+      job.intervalAfterCompletion &&
+      Number.isFinite(job.interval) &&
+      job.interval > 0
+    ) {
+      debug('job.interval starts after completion', job);
+      this.intervalAfterCompletionJobs.add(name);
+    } else if (this.isSchedule(job.interval)) {
+      debug('job.interval is schedule', job);
+      this.intervals.set(
+        name,
+        later.setInterval(() => this.run(name), job.interval, job.timezone)
+      );
+    } else if (Number.isFinite(job.interval) && job.interval > 0) {
+      debug('job.interval is finite', job);
+      this.intervals.set(
+        name,
+        setInterval(() => this.run(name), job.interval)
+      );
+    }
+  }
+
   handleJobCompletion(name) {
     debug('handleJobCompletion', name);
 
@@ -774,6 +765,28 @@ class Bree extends EventEmitter {
 
     // remove closeWorkerAfterMs if exist
     this.removeSafeTimer('closeWorkerAfterMs', name);
+
+    // Schedule the next run one interval after this job finished
+    if (this.intervalAfterCompletionJobs.has(name)) {
+      const job = this.config.jobs.find((j) => j.name === name);
+      if (
+        job &&
+        Number.isFinite(job.interval) &&
+        job.interval > 0 &&
+        !this.timeouts.has(name)
+      ) {
+        debug('scheduling next run after completion', name, job.interval);
+        this.timeouts.set(
+          name,
+          setTimeout(() => {
+            this.timeouts.delete(name);
+            this.run(name);
+          }, job.interval)
+        );
+      } else if (!job || !Number.isFinite(job.interval) || job.interval <= 0) {
+        this.intervalAfterCompletionJobs.delete(name);
+      }
+    }
 
     if (
       this.config.removeCompleted &&
