@@ -23,6 +23,10 @@ const buildJob = (job, config) => {
       jobObject.timezone = config.timezone;
     }
 
+    if (config.intervalAfterCompletion) {
+      jobObject.intervalAfterCompletion = true;
+    }
+
     return jobObject;
   }
 
@@ -38,6 +42,10 @@ const buildJob = (job, config) => {
     };
     if (isSANB(config.timezone)) {
       jobObject.timezone = config.timezone;
+    }
+
+    if (config.intervalAfterCompletion) {
+      jobObject.intervalAfterCompletion = true;
     }
 
     return jobObject;
@@ -125,6 +133,13 @@ const buildJob = (job, config) => {
 
   if (isSANB(config.timezone) && !job.timezone) {
     job.timezone = config.timezone;
+  }
+
+  if (
+    job.intervalAfterCompletion === undefined &&
+    config.intervalAfterCompletion
+  ) {
+    job.intervalAfterCompletion = true;
   }
 
   return job;

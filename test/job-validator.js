@@ -512,3 +512,109 @@ test('throws if path is not a file during string job', async (t) => {
   );
   t.regex(err.message, /path missing/);
 });
+
+test('throws if intervalAfterCompletion is not a boolean', async (t) => {
+  const err = await t.throwsAsync(
+    jobValidator(
+      { name: 'basic', interval: 60, intervalAfterCompletion: 'test' },
+      0,
+      ['exists'],
+      baseConfig
+    )
+  );
+  t.is(
+    err.message,
+    'Job #1 named "basic" had intervalAfterCompletion value of test (it must be a Boolean)'
+  );
+});
+
+test('throws if intervalAfterCompletion is used with cron', async (t) => {
+  const err = await t.throwsAsync(
+    jobValidator(
+      { name: 'basic', cron: '* * * * *', intervalAfterCompletion: true },
+      0,
+      ['exists'],
+      baseConfig
+    )
+  );
+  t.is(
+    err.message,
+    'Job #1 named "basic" cannot have both intervalAfterCompletion and cron configuration'
+  );
+});
+
+test('throws if intervalAfterCompletion is used with a schedule interval', async (t) => {
+  const err = await t.throwsAsync(
+    jobValidator(
+      {
+        name: 'basic',
+        interval: later.parse.text('every 1 second'),
+        intervalAfterCompletion: true
+      },
+      0,
+      ['exists'],
+      baseConfig
+    )
+  );
+  t.is(
+    err.message,
+    'Job #1 named "basic" cannot have both intervalAfterCompletion and a schedule interval'
+  );
+});
+
+test('throws if config intervalAfterCompletion is used with cron', async (t) => {
+  const err = await t.throwsAsync(
+    jobValidator({ name: 'basic', cron: '* * * * *' }, 0, ['exists'], {
+      ...baseConfig,
+      intervalAfterCompletion: true
+    })
+  );
+  t.is(
+    err.message,
+    'Job #1 named "basic" cannot have both intervalAfterCompletion and cron configuration'
+  );
+});
+
+test('throws if intervalAfterCompletion is used with a text schedule interval', async (t) => {
+  const err = await t.throwsAsync(
+    jobValidator(
+      {
+        name: 'basic',
+        interval: 'every 5 minutes',
+        intervalAfterCompletion: true
+      },
+      0,
+      ['exists'],
+      baseConfig
+    )
+  );
+  t.is(
+    err.message,
+    'Job #1 named "basic" cannot have both intervalAfterCompletion and a schedule interval'
+  );
+});
+
+test('throws if config intervalAfterCompletion inherits a schedule interval', async (t) => {
+  const err = await t.throwsAsync(
+    jobValidator({ name: 'basic' }, 0, ['exists'], {
+      ...baseConfig,
+      intervalAfterCompletion: true,
+      interval: 'every 5 minutes'
+    })
+  );
+  t.is(
+    err.message,
+    'Job #1 named "basic" cannot have both intervalAfterCompletion and a schedule interval'
+  );
+});
+
+test('does not throw if a job opts out of config intervalAfterCompletion with cron', async (t) => {
+  await t.notThrowsAsync(
+    jobValidator(
+      { name: 'basic', cron: '* * * * *', intervalAfterCompletion: false },
+      0,
+      ['exists'],
+      { ...baseConfig, intervalAfterCompletion: true }
+    )
+  );
+});

@@ -263,6 +263,60 @@ const validate = async (job, i, names, config) => {
     }
   }
 
+  // Validate intervalAfterCompletion
+  if (
+    job.intervalAfterCompletion !== undefined &&
+    typeof job.intervalAfterCompletion !== 'boolean'
+  ) {
+    errors.push(
+      new Error(
+        `${prefix} had intervalAfterCompletion value of ${job.intervalAfterCompletion} (it must be a Boolean)`
+      )
+    );
+  }
+
+  // An interval that starts after completion needs a numeric interval,
+  // so it cannot be combined with a cron or schedule interval. Use the
+  // effective values: the flag and the interval can both be inherited
+  // from the instance config, and a text interval such as
+  // 'every 5 minutes' only becomes a schedule once it is parsed.
+  const intervalAfterCompletion =
+    job.intervalAfterCompletion === undefined
+      ? config.intervalAfterCompletion
+      : job.intervalAfterCompletion;
+
+  if (intervalAfterCompletion && job.cron !== undefined) {
+    errors.push(
+      new Error(
+        `${prefix} cannot have both intervalAfterCompletion and cron configuration`
+      )
+    );
+  }
+
+  if (intervalAfterCompletion) {
+    const interval =
+      job.interval === undefined &&
+      job.cron === undefined &&
+      job.date === undefined
+        ? config.interval
+        : job.interval;
+    let parsedInterval;
+    try {
+      parsedInterval =
+        interval === undefined ? undefined : parseValue(interval);
+    } catch {
+      // An unparseable interval is already reported above
+    }
+
+    if (isSchedule(parsedInterval)) {
+      errors.push(
+        new Error(
+          `${prefix} cannot have both intervalAfterCompletion and a schedule interval`
+        )
+      );
+    }
+  }
+
   // Validate hasSeconds
   if (job.hasSeconds !== undefined && typeof job.hasSeconds !== 'boolean') {
     errors.push(

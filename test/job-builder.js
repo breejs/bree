@@ -222,3 +222,43 @@ test(
     timeout: 0
   }
 );
+
+test(
+  'intervalAfterCompletion is inherited from config for string jobs',
+  job,
+  'basic',
+  { intervalAfterCompletion: true },
+  {
+    name: 'basic',
+    path: jobPathBasic,
+    timeout: 0,
+    interval: 0,
+    intervalAfterCompletion: true
+  }
+);
+
+test(
+  'intervalAfterCompletion is inherited from config for object jobs',
+  job,
+  { name: 'basic', interval: 10 },
+  { intervalAfterCompletion: true },
+  {
+    name: 'basic',
+    path: jobPathBasic,
+    interval: 10,
+    intervalAfterCompletion: true
+  }
+);
+
+test(
+  'intervalAfterCompletion false on a job overrides config',
+  job,
+  { name: 'basic', interval: 10, intervalAfterCompletion: false },
+  { intervalAfterCompletion: true },
+  {
+    name: 'basic',
+    path: jobPathBasic,
+    interval: 10,
+    intervalAfterCompletion: false
+  }
+);

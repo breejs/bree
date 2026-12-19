@@ -512,3 +512,110 @@ test.serial('uses default timezone to schedule a job', async (t) => {
 
   clock.uninstall();
 });
+
+test.serial(
+  'intervalAfterCompletion schedules the next run after the job finishes',
+  async (t) => {
+    const bree = new Bree({
+      root,
+      logger: false,
+      jobs: [
+        {
+          name: 'basic',
+          timeout: 0,
+          interval: 100,
+          intervalAfterCompletion: true
+        }
+      ]
+    });
+
+    await bree.init();
+
+    const created = [];
+    const deleted = [];
+    bree.on('worker created', () => created.push(Date.now()));
+    bree.on('worker deleted', () => deleted.push(Date.now()));
+
+    await bree.start('basic');
+
+    // no fixed interval timer is used
+    t.false(bree.intervals.has('basic'));
+
+    while (created.length < 3) {
+      // eslint-disable-next-line no-await-in-loop
+      await delay(10);
+    }
+
+    await bree.stop();
+
+    t.is(created.length, 3);
+    // each run starts one interval after the previous run finished,
+    // not one interval after it started
+    t.true(created[1] - deleted[0] >= 90);
+    t.true(created[2] - deleted[1] >= 90);
+  }
+);
+
+test.serial(
+  'intervalAfterCompletion pending run is cancelled by stop',
+  async (t) => {
+    const bree = new Bree({
+      root,
+      logger: false,
+      jobs: [
+        {
+          name: 'basic',
+          timeout: 0,
+          interval: 100,
+          intervalAfterCompletion: true
+        }
+      ]
+    });
+
+    await bree.init();
+
+    let created = 0;
+    bree.on('worker created', () => {
+      created++;
+    });
+
+    await bree.start('basic');
+    await once(bree, 'worker deleted');
+
+    // the next run is pending one interval after completion
+    t.true(bree.timeouts.has('basic'));
+
+    await bree.stop();
+    t.false(bree.timeouts.has('basic'));
+
+    await delay(250);
+    t.is(created, 1);
+  }
+);
+
+test.serial(
+  'intervalAfterCompletion without timeout first runs after one interval',
+  async (t) => {
+    const bree = new Bree({
+      root,
+      logger: false,
+      jobs: [
+        {
+          name: 'basic',
+          timeout: false,
+          interval: 100,
+          intervalAfterCompletion: true
+        }
+      ]
+    });
+
+    await bree.init();
+    await bree.start('basic');
+
+    t.false(bree.workers.has('basic'));
+    t.true(bree.timeouts.has('basic'));
+
+    await once(bree, 'worker created');
+    await bree.stop();
+  }
+);
