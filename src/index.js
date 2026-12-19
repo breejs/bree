@@ -173,6 +173,7 @@ class Bree extends EventEmitter {
     this.intervals = new Map();
 
     this.isSchedule = isSchedule;
+    this.log = this.log.bind(this);
     this.getWorkerMetadata = this.getWorkerMetadata.bind(this);
     this.run = this.run.bind(this);
     this.start = this.start.bind(this);
@@ -312,6 +313,16 @@ class Bree extends EventEmitter {
     debug('init was successful');
   }
 
+  log(level, message, metadata) {
+    // Only pass metadata when there is some, otherwise loggers such as
+    // `console` print a trailing `undefined` (see #252)
+    if (metadata === undefined) {
+      this.config.logger[level](message);
+    } else {
+      this.config.logger[level](message, metadata);
+    }
+  }
+
   getWorkerMetadata(name, meta = {}) {
     debug('getWorkerMetadata', name, { meta });
 
@@ -359,7 +370,8 @@ class Bree extends EventEmitter {
       }
 
       if (this.workers.has(name)) {
-        this.config.logger.warn(
+        this.log(
+          'warn',
           new Error(`Job "${name}" is already running`),
           this.getWorkerMetadata(name)
         );
@@ -406,10 +418,7 @@ class Bree extends EventEmitter {
           );
         }
 
-        this.config.logger.info(
-          `${prefix} online`,
-          this.getWorkerMetadata(name)
-        );
+        this.log('info', `${prefix} online`, this.getWorkerMetadata(name));
       });
       this.workers.get(name).on('message', (message) => {
         const metadata = this.getWorkerMetadata(name, { message });
@@ -420,9 +429,9 @@ class Bree extends EventEmitter {
             ...metadata
           });
         } else if (message === 'done') {
-          this.config.logger.info(`${prefix} signaled completion`, metadata);
+          this.log('info', `${prefix} signaled completion`, metadata);
         } else {
-          this.config.logger.info(`${prefix} sent a message`, metadata);
+          this.log('info', `${prefix} sent a message`, metadata);
         }
 
         if (message === 'done') {
@@ -447,7 +456,8 @@ class Bree extends EventEmitter {
             ...this.getWorkerMetadata(name, { err })
           });
         } else {
-          this.config.logger.error(
+          this.log(
+            'error',
             `${prefix} had a message error`,
             this.getWorkerMetadata(name, { err })
           );
@@ -460,7 +470,8 @@ class Bree extends EventEmitter {
             ...this.getWorkerMetadata(name, { err })
           });
         } else {
-          this.config.logger.error(
+          this.log(
+            'error',
             `${prefix} had an error`,
             this.getWorkerMetadata(name, { err })
           );
@@ -477,7 +488,8 @@ class Bree extends EventEmitter {
             }
           );
         } else {
-          this.config.logger[level](
+          this.log(
+            level,
             `${prefix} exited with code ${code}`,
             this.getWorkerMetadata(name)
           );
@@ -659,7 +671,8 @@ class Bree extends EventEmitter {
       if (this.workers.has(name)) {
         this.workers.get(name).once('message', (message) => {
           if (message === 'cancelled') {
-            this.config.logger.info(
+            this.log(
+              'info',
               `Gracefully cancelled worker for job "${name}"`,
               this.getWorkerMetadata(name)
             );
