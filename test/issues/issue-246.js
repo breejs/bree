@@ -29,3 +29,24 @@ test('function job can access workerData and parentPort', async (t) => {
   t.is(messages.length, 1);
   t.is(messages[0].datasource, 'example');
 });
+
+test('bare function job can access parentPort', async (t) => {
+  const messages = [];
+  function announcer() {
+    if (parentPort) parentPort.postMessage('ready');
+  }
+
+  const bree = new Bree({
+    root: false,
+    logger: false,
+    jobs: [announcer],
+    workerMessageHandler: ({ message }) => messages.push(message)
+  });
+
+  await bree.run('announcer');
+  await new Promise((resolve) => {
+    bree.workers.get('announcer').once('exit', resolve);
+  });
+
+  t.deepEqual(messages, ['ready']);
+});
