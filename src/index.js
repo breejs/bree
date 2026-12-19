@@ -173,6 +173,7 @@ class Bree extends EventEmitter {
     this.intervals = new Map();
 
     this.isSchedule = isSchedule;
+    this.log = this.log.bind(this);
     this.getWorkerMetadata = this.getWorkerMetadata.bind(this);
     this.run = this.run.bind(this);
     this.start = this.start.bind(this);
