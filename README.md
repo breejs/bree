@@ -595,7 +595,7 @@ new Bree({
 
 The function will be run as if it's in its own file, therefore no variables or dependencies will be shared from the local context by default.
 
-You should be able to pass data via `worker.workerData` (see [Custom Worker Options](#custom-worker-options)).
+You can pass data via `worker.workerData` (see [Custom Worker Options](#custom-worker-options)) and access it inside the function as `workerData`. `parentPort` is also available, as it is in a job file.
 
 Note that you cannot pass a built-in nor bound function.
 

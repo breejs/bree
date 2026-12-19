@@ -5,6 +5,12 @@ const { isSANB, isSchedule, parseValue, getJobPath } = require('./job-utils');
 
 later.date.localTime();
 
+// Function jobs are stringified and run with `eval: true`, so they lose
+// access to their surrounding scope. Expose `parentPort` and `workerData`
+// (from `worker.workerData`) so they can be used directly, as in a job file.
+const getFunctionJobPath = (job) =>
+  `const { parentPort, workerData } = require('node:worker_threads');\n(${job.toString()})();`;
+
 // eslint-disable-next-line complexity
 const buildJob = (job, config) => {
   if (isSANB(job)) {
@@ -27,7 +33,7 @@ const buildJob = (job, config) => {
   }
 
   if (typeof job === 'function') {
-    const path = `(${job.toString()})()`;
+    const path = getFunctionJobPath(job);
 
     const jobObject = {
       name: job.name,
@@ -45,7 +51,7 @@ const buildJob = (job, config) => {
 
   // Process job.path
   if (typeof job.path === 'function') {
-    const path = `(${job.path.toString()})()`;
+    const path = getFunctionJobPath(job.path);
 
     job.path = path;
     job.worker = {
