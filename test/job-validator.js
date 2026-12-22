@@ -403,10 +403,7 @@ test('throws if interval is invalid', async (t) => {
   const err = await t.throwsAsync(
     jobValidator({ name: 'basic', interval: -1 }, 0, ['exists'], baseConfig)
   );
-  t.regex(
-    err.message,
-    /Job #1 named "basic" had an invalid interval of undefined; */
-  );
+  t.regex(err.message, /Job #1 named "basic" had an invalid interval of -1; */);
 });
 
 test('throws if hasSeconds is not a boolean', async (t) => {
