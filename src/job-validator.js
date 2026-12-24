@@ -255,7 +255,7 @@ const validate = async (job, i, names, config) => {
       } catch (err) {
         errors.push(
           combineErrors([
-            new Error(`${prefix} had an invalid ${prop} of ${job.timeout}`),
+            new Error(`${prefix} had an invalid ${prop} of ${job[prop]}`),
             err
           ])
         );

@@ -104,3 +104,18 @@ test('getJobPath: having dot in default extension', (t) => {
 
   t.is(path, 'foo.js');
 });
+
+test('isSchedule: fails for null', (t) => {
+  t.false(jobUtils.isSchedule(null));
+});
+
+test('getName: returns undefined for null', (t) => {
+  t.is(jobUtils.getName(null), undefined);
+});
+
+test('parseValue: throws a validation error for null', (t) => {
+  t.throws(() => jobUtils.parseValue(null), {
+    message:
+      'Value "null" must be a finite number >= 0 or a String parseable by `later.parse.text` (see <https://breejs.github.io/later/parsers.html#text> for examples)'
+  });
+});
